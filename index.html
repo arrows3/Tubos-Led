@@ -154,7 +154,7 @@ details .in{padding:0 14px 14px}
 
 <script>
 (function(){
-var N=6,SVC=0xfff0,CHR=0xfff3,SEG=22;
+var N=6,SVC='0000fff0-0000-1000-8000-00805f9b34fb',CHR='0000fff3-0000-1000-8000-00805f9b34fb',SEG=22;
 function $(id){return document.getElementById(id);}
 var hasBT=!!navigator.bluetooth;
 if(!hasBT)$('warn').style.display='block';
@@ -194,12 +194,15 @@ function adopt(dev){
 }
 function say(msg){var el=$('link');el.className='link bad';el.textContent=msg;sayUntil=performance.now()+8000;}
 var sayUntil=0;
+function errText(e){if(!e)return'sin detalle';if(e.name||e.message)return(e.name||'')+' '+(e.message||'');if(typeof e==='string')return e;try{return JSON.stringify(e);}catch(x){return String(e);}}
 function connect(any){
   if(!hasBT){say(location.protocol!=='https:'?'Sin Bluetooth: la página debe abrirse con un link https:// en Bluefy':'Sin Bluetooth: abre este link en Bluefy y revisa que Bluefy tenga permiso de Bluetooth');return;}
   say('Buscando tubos… elige uno en la lista');
-  navigator.bluetooth.requestDevice(any?{acceptAllDevices:true,optionalServices:[SVC]}:{filters:[{services:[SVC]},{namePrefix:'GATT'}],optionalServices:[SVC]})
-  .then(function(dev){say('Conectando con '+(dev.name||'el tubo')+'…');var t=adopt(dev);if(!t)return;return link(t).then(function(){if(t.ch){sayUntil=0;t.flash=performance.now();}else say('Se encontró '+(dev.name||'el dispositivo')+' pero no aceptó la conexión. ¿Sigue conectado a MR Star?');});})
-  .catch(function(e){say(e&&e.name==='NotFoundError'?'No se eligió ningún tubo. Si la lista salía vacía, prueba Ajustes > Buscar cualquier dispositivo':'Error de Bluetooth: '+(e&&(e.name+' '+e.message)||e));});
+  var all={acceptAllDevices:true,optionalServices:[SVC]};
+  var req=any?navigator.bluetooth.requestDevice(all):navigator.bluetooth.requestDevice({filters:[{services:[SVC]},{namePrefix:'GATT'},{namePrefix:'MR'}],optionalServices:[SVC]})
+    .catch(function(e){if(e&&e.name==='NotFoundError')throw e;return navigator.bluetooth.requestDevice(all);});
+  req.then(function(dev){say('Conectando con '+(dev.name||'el tubo')+'…');var t=adopt(dev);if(!t)return;return link(t).then(function(){if(t.ch){sayUntil=0;t.flash=performance.now();}else say('Se encontró '+(dev.name||'el dispositivo')+' pero no aceptó la conexión. ¿Sigue conectado a MR Star?');});})
+  .catch(function(e){say(e&&e.name==='NotFoundError'?'No se eligió ningún tubo. Si la lista salía vacía, prueba Ajustes > Buscar cualquier dispositivo':'Error de Bluetooth: '+errText(e));});
 }
 function link(t){
   if(t.linking||!t.dev)return Promise.resolve();
