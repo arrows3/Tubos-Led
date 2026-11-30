@@ -192,10 +192,14 @@ function adopt(dev){
   try{if(dev.watchAdvertisements){dev.addEventListener('advertisementreceived',function(){if(!t.ch)link(t);});dev.watchAdvertisements().catch(function(){});}}catch(e){}
   return t;
 }
+function say(msg){var el=$('link');el.className='link bad';el.textContent=msg;sayUntil=performance.now()+8000;}
+var sayUntil=0;
 function connect(any){
-  if(!hasBT)return;
+  if(!hasBT){say(location.protocol!=='https:'?'Sin Bluetooth: la página debe abrirse con un link https:// en Bluefy':'Sin Bluetooth: abre este link en Bluefy y revisa que Bluefy tenga permiso de Bluetooth');return;}
+  say('Buscando tubos… elige uno en la lista');
   navigator.bluetooth.requestDevice(any?{acceptAllDevices:true,optionalServices:[SVC]}:{filters:[{services:[SVC]},{namePrefix:'GATT'}],optionalServices:[SVC]})
-  .then(function(dev){var t=adopt(dev);if(!t)return;return link(t).then(function(){t.flash=performance.now();});}).catch(function(){});
+  .then(function(dev){say('Conectando con '+(dev.name||'el tubo')+'…');var t=adopt(dev);if(!t)return;return link(t).then(function(){if(t.ch){sayUntil=0;t.flash=performance.now();}else say('Se encontró '+(dev.name||'el dispositivo')+' pero no aceptó la conexión. ¿Sigue conectado a MR Star?');});})
+  .catch(function(e){say(e&&e.name==='NotFoundError'?'No se eligió ningún tubo. Si la lista salía vacía, prueba Ajustes > Buscar cualquier dispositivo':'Error de Bluetooth: '+(e&&(e.name+' '+e.message)||e));});
 }
 function link(t){
   if(t.linking||!t.dev)return Promise.resolve();
@@ -359,6 +363,7 @@ $('mst').oninput=function(){S.master=+$('mst').value;};
 
 function curName(){return S.kind==='chip'?chipName(S.chip):ALL[S.fx][0];}
 function linkStatus(){
+  if(performance.now()<sayUntil)return;
   var el=$('link'),known=tubes.filter(function(t){return t.dev;}),ok=tubes.filter(function(t){return t.ch;});
   var miss=tubes.filter(function(t){return t.dev&&!t.ch;}).map(function(t){return t.i+1;});
   if(!hasBT){el.className='link off';el.textContent='Vista previa: sin Bluetooth en este navegador';return;}
