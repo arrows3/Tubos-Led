@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prueba de tubos</title>
+<style>
+:root{--bg:#0e0e12;--panel:#18181f;--line:#2b2b36;--ink:#f2f2f6;--dim:#9090a0;--ok:#4cd68a;--bad:#ff6b6b;--amb:#ffb23e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:16px max(4vw,14px) 60px;max-width:760px;margin:auto}
+h1{font-size:24px;margin:4px 0 6px}
+p{color:var(--dim);font-size:14px;margin:4px 0 12px}
+button{font:inherit;color:var(--ink);background:#262631;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:active{opacity:.7}
+#con{background:var(--amb);color:#1a1205;border:0;font-weight:600;width:100%}
+#st{margin:10px 0 16px;font-size:14px;color:var(--amb)}
+.t{display:grid;grid-template-columns:34px 1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.t .n{color:var(--dim);font-variant-numeric:tabular-nums}
+.t .go{text-align:left}
+.t .r{min-height:38px;padding:0 10px;font-size:14px}
+.t .r.y.on{background:var(--ok);color:#03140a;border-color:var(--ok)}
+.t .r.no.on{background:var(--bad);color:#200;border-color:var(--bad)}
+.t small{display:block;color:var(--dim);font-size:12px}
+.raw{display:flex;gap:8px;margin-top:18px}
+.raw input{flex:1;font:16px ui-monospace,Menlo,monospace;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px;min-height:44px}
+textarea{width:100%;height:150px;margin-top:10px;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:10px;font:12px ui-monospace,Menlo,monospace;padding:8px}
+h2{font-size:17px;margin:24px 0 4px}
+</style>
+</head>
+<body>
+<h1>Prueba de tubos</h1>
+<p>Conecta un solo tubo. Toca cada prueba, mira el tubo real y marca si hizo lo que dice. Al final toca "Copiar resultados" y pégamelos en el chat.</p>
+<button id="con">Conectar un tubo</button>
+<div id="st">Sin conectar</div>
+<div id="tests"></div>
+<h2>Comando manual</h2>
+<div class="raw"><input id="hex" placeholder="bc 01 01 00 55" autocapitalize="off" autocorrect="off"><button id="sendHex">Enviar</button></div>
+<h2>Resultados</h2>
+<button id="copy">Copiar resultados</button>
+<textarea id="out" readonly></textarea>
+<script>
+(function(){
+var SVC='0000fff0-0000-1000-8000-00805f9b34fb',CHR='0000fff3-0000-1000-8000-00805f9b34fb',NOT='0000fff4-0000-1000-8000-00805f9b34fb',ADV='00002022-0000-1000-8000-00805f9b34fb';
+var ch=null,dev=null,log=[],res={};
+function $(i){return document.getElementById(i);}
+function hex(a){return Array.prototype.map.call(a,function(b){return('0'+b.toString(16)).slice(-2);}).join(' ');}
+function u16(v){return[(v>>8)&255,v&255];}
+function F(op,a){return[0xBC,op,a.length].concat(a,[0x55]);}
+function st(m){$('st').textContent=m;}
+function note(m){log.push(new Date().toTimeString().slice(0,8)+' '+m);render();}
+function write(arr){
+  if(!ch){st('Primero conecta un tubo');return Promise.resolve();}
+  var b=new Uint8Array(arr);note('→ '+hex(b));
+  var p=ch.writeValueWithoutResponse?ch.writeValueWithoutResponse(b):ch.writeValue(b);
+  return p.catch(function(e){note('error '+(e&&e.message||e));});
+}
+function seq(list,ms){var i=0;return new Promise(function(res){(function n(){if(i>=list.length)return res();write(list[i++]).then(function(){setTimeout(n,ms);});})();});}
+var C=function(h,s){return F(4,u16(h).concat(u16(s*10),[0,0]));};
+var B=function(v){return F(5,u16(v).concat([0,0,0,0]));};
+var M=function(id){return F(6,[Math.floor(id/255),id%255]);};
+var TESTS=[
+ ['Encender','manda 00 al encendido',function(){return write(F(1,[0]));}],
+ ['Apagar','manda 01 al encendido',function(){return write(F(1,[1]));}],
+ ['Encender (otra vez)','para seguir probando',function(){return write(F(1,[0]));}],
+ ['Rojo fijo','todo el tubo rojo, quieto',function(){return write(C(0,100));}],
+ ['Verde fijo','',function(){return write(C(120,100));}],
+ ['Azul fijo','',function(){return write(C(240,100));}],
+ ['Blanco fijo','saturación 0',function(){return write(C(0,0));}],
+ ['Brillo 100%','valor 1000',function(){return write(B(1000));}],
+ ['Brillo 50%','valor 500',function(){return write(B(500));}],
+ ['Brillo 10%','valor 100',function(){return write(B(100));}],
+ ['Brillo 100% alternativo','valor 1024',function(){return write(B(1024));}],
+ ['Brillo 100% alternativo 2','valor 255',function(){return write(B(255));}],
+ ['Efecto 1','debería ser "ciclo automático"',function(){return write(M(1));}],
+ ['Efecto 38','debería ser rojo que abre y cierra',function(){return write(M(38));}],
+ ['Efecto 77','debería ser estela roja',function(){return write(M(77));}],
+ ['Efecto 84','debería ser carrera roja',function(){return write(M(84));}],
+ ['Efecto 64','oculto: flujo blanco-rojo',function(){return write(M(64));}],
+ ['Velocidad lenta','valor 10',function(){return write(F(8,[10]));}],
+ ['Velocidad rápida','valor 100',function(){return write(F(8,[100]));}],
+ ['Color durante efecto','manda azul con el efecto corriendo',function(){return write(M(55)).then(function(){return new Promise(function(r){setTimeout(r,1500);});}).then(function(){return write(C(240,100));});}],
+ ['Cambios lentos','rojo/azul 2 veces por segundo, 4 s',function(){var L=[];for(var i=0;i<8;i++)L.push(C(i%2?240:0,100));return seq(L,500);}],
+ ['Cambios medios','rojo/azul 5 por segundo, 3 s',function(){var L=[];for(var i=0;i<15;i++)L.push(C(i%2?240:0,100));return seq(L,200);}],
+ ['Cambios rápidos','rojo/azul 10 por segundo, 3 s',function(){var L=[];for(var i=0;i<30;i++)L.push(C(i%2?240:0,100));return seq(L,100);}],
+ ['Destello por brillo','brillo 100/3 cinco por segundo, 3 s',function(){var L=[];for(var i=0;i<15;i++)L.push(B(i%2?3:1000));return seq(L,200);}]
+];
+$('tests').innerHTML=TESTS.map(function(t,i){return'<div class="t"><span class="n">'+(i+1)+'</span><button class="go" data-i="'+i+'">'+t[0]+(t[1]?'<small>'+t[1]+'</small>':'')+'</button><button class="r y" data-y="'+i+'">Sí</button><button class="r no" data-n="'+i+'">No</button></div>';}).join('');
+$('tests').onclick=function(e){var b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-i')){var i=+b.getAttribute('data-i');note('Prueba '+(i+1)+': '+TESTS[i][0]);TESTS[i][2]();}
+  if(b.hasAttribute('data-y')||b.hasAttribute('data-n')){var k=+(b.getAttribute('data-y')||b.getAttribute('data-n'));res[k]=b.hasAttribute('data-y')?'sí':'no';
+    var row=b.parentNode;row.querySelector('.y').classList.toggle('on',res[k]==='sí');row.querySelector('.no').classList.toggle('on',res[k]==='no');render();}
+};
+$('sendHex').onclick=function(){var v=$('hex').value.trim().split(/[\s,]+/).map(function(x){return parseInt(x,16);}).filter(function(x){return!isNaN(x);});if(v.length)write(v);};
+function render(){
+  var r=TESTS.map(function(t,i){return(i+1)+'. '+t[0]+': '+(res[i]||'—');}).join('\n');
+  $('out').value='Tubo: '+(dev?(dev.name||'sin nombre'):'—')+'\n'+r+'\n\nRegistro:\n'+log.slice(-40).join('\n');
+}
+$('copy').onclick=function(){render();var t=$('out').value;
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){st('Copiado. Pégalo en el chat.');},sel);else sel();
+  function sel(){$('out').focus();$('out').select();st('Mantén presionado el texto y elige Copiar.');}};
+$('con').onclick=function(){
+  if(!navigator.bluetooth){st('Este navegador no tiene Bluetooth. Abre esta página en Bluefy.');return;}
+  st('Buscando…');
+  navigator.bluetooth.requestDevice({filters:[{services:[ADV]},{services:[SVC]},{namePrefix:'GATT'}],optionalServices:[SVC,ADV]})
+  .catch(function(e){if(e&&e.name==='NotFoundError')throw e;return navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC,ADV]});})
+  .then(function(d){dev=d;st('Conectando con '+(d.name||'el tubo')+'…');d.addEventListener('gattserverdisconnected',function(){ch=null;st('Se desconectó. Toca Conectar de nuevo.');});return d.gatt.connect();})
+  .then(function(s){return s.getPrimaryService(SVC);})
+  .then(function(sv){return sv.getCharacteristic(CHR).then(function(c){ch=c;return sv.getCharacteristic(NOT).then(function(n){return n.startNotifications().then(function(){n.addEventListener('characteristicvaluechanged',function(e){note('← '+hex(new Uint8Array(e.target.value.buffer)));});});}).catch(function(){});});})
+  .then(function(){st('Conectado a '+(dev.name||'tubo')+'. Empieza por la prueba 1.');note('conectado');})
+  .catch(function(e){st('No se pudo: '+(e&&(e.name||'')+' '+(e.message||'')||e));});
+};
+render();
+})();
+</script>
+</body>
+</html>
