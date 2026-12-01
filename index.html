@@ -153,7 +153,7 @@ function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(
 /* ---------- protocolo MR Star (GATT--DEMO): BC op len args 55 ---------- */
 function u16(v){return[(v>>8)&255,v&255];}
 function frame(op,a){return new Uint8Array([0xBC,op,a.length].concat(a,[0x55]));}
-var P={power:function(on){return[1,frame(1,[on?0:1])];},
+var P={power:function(on){return[1,frame(1,[on?1:0])];},
   color:function(h,s){return[4,frame(4,u16(h).concat(u16(s*10),[0,0]))];},
   bri:function(b){return[5,frame(5,u16(Math.max(3,Math.min(1000,Math.round(b*10)))).concat([0,0,0,0]))];},
   fx:function(id){return[6,frame(6,[Math.floor(id/255)&255,id%255])];},
@@ -164,7 +164,7 @@ function pump(t){
   if(t.busy||!t.qo.length||!t.ch)return;
   var op=t.qo.shift(),b=t.q[op];delete t.q[op];t.busy=true;
   var p=t.ch.writeValueWithoutResponse?t.ch.writeValueWithoutResponse(b):t.ch.writeValue(b);
-  p.then(function(){t.busy=false;pump(t);},function(){t.busy=false;drop(t);});
+  p.then(function(){setTimeout(function(){t.busy=false;pump(t);},95);},function(){t.busy=false;drop(t);});
 }
 /* ---------- conexión: memoria de tubos, vigilancia y reconexión automática ---------- */
 var ids=store('tubosIds')||[];
@@ -305,15 +305,11 @@ var ALL={};Object.keys(FX).forEach(function(g){Object.keys(FX[g]).forEach(functi
 /* catálogo real de efectos del chip MR Star (id → nombre, tipo de animación, colores) */
 var CC={r:{h:0,s:100},g:{h:120,s:100},b:{h:222,s:100},y:{h:50,s:100},c:{h:180,s:100},p:{h:272,s:100},w:{h:0,s:0},k:{h:0,s:0,off:1}};
 var CHIPCAT=[
- ['Básicos',[[1,'Ciclo automático','arco','7'],[2,'Sinfonía','arco','7'],[3,'Energía de colores','destellos','7'],[4,'Saltos de color','salto','7'],[7,'Strobe 7 colores','strobe','7'],[10,'Degradé 7 colores','arco','7'],[26,'Aleteo de colores','destellos','7'],[27,'Aleteo RGB','destellos','rgb'],[29,'Barrido de colores','corre','7'],[30,'Barrido RGB','corre','rgb'],[31,'Barrido amarillo-cian-morado','corre','ycp'],[32,'Barrido abre y cierra','centro','7']]],
+ ['Básicos',[[2,'Sinfonía','arco','7'],[3,'Energía de colores','destellos','7'],[4,'Saltos de color','salto','7'],[7,'Strobe 7 colores','strobe','7'],[29,'Barrido de colores','corre','7'],[30,'Barrido RGB','corre','rgb'],[31,'Barrido amarillo-cian-morado','corre','ycp'],[32,'Barrido abre y cierra','centro','7']]],
  ['Abre y cierra',[[35,'7 colores','centro','7'],[36,'Rojo-verde-azul','centro','rgb'],[37,'Amarillo-cian-morado','centro','ycp'],[38,'Rojo','centro','r'],[39,'Verde','centro','g'],[40,'Azul','centro','b'],[41,'Amarillo','centro','y'],[42,'Cian','centro','c'],[43,'Morado','centro','p'],[44,'Blanco','centro','w']]],
- ['Luz y sombra',[[45,'7 colores','respira','7'],[46,'Azul-rojo-verde','respira','brg'],[47,'Violeta-verde-amarillo','respira','pgy'],[48,'Rojo','respira','r'],[49,'Verde','respira','g'],[50,'Azul','respira','b'],[51,'Cian','respira','c'],[52,'Amarillo','respira','y'],[53,'Morado','respira','p'],[54,'Blanco','respira','w']]],
- ['Agua que corre',[[55,'7 colores','gota','7'],[56,'Azul-verde-rojo','gota','bgr'],[57,'Morado-verde-amarillo','gota','pgy'],[58,'Rojo-verde','gota','rg'],[59,'Verde-azul','gota','gb'],[60,'Amarillo-azul','gota','yb'],[61,'Amarillo-cian','gota','yc'],[62,'Azul-morado','gota','bp']]],
- ['Estela',[[76,'7 colores','cometa','7'],[77,'Roja','cometa','r'],[78,'Verde','cometa','g'],[79,'Azul','cometa','b'],[80,'Amarilla','cometa','y'],[81,'Cian','cometa','c'],[82,'Morada','cometa','p'],[83,'Blanca','cometa','w']]],
- ['Carrera',[[84,'Rojo','corre','r'],[85,'Verde','corre','g'],[86,'Azul','corre','b'],[87,'Amarillo','corre','y'],[88,'Cian','corre','c'],[89,'Morado','corre','p'],[90,'Blanco','corre','w'],[91,'7 colores','corre','7'],[92,'Azul-verde-rojo','corre','bgr'],[93,'Morado-cian-amarillo','corre','pcy']]],
- ['Flujo (ocultos)',[[63,'Blanco y negro','gota','wk'],[64,'Blanco-rojo','gota','wrw'],[65,'Blanco-verde','gota','wgw'],[66,'Blanco-azul','gota','wbw'],[67,'Blanco-amarillo','gota','wyw'],[68,'Blanco-verde 2','gota','wgw'],[69,'Blanco-morado','gota','wpw'],[70,'Rojo-blanco','gota','rwr'],[71,'Verde-blanco','gota','gwg'],[72,'Azul-blanco','gota','bwb'],[73,'Amarillo-blanco','gota','ywy'],[74,'Azul-blanco 2','gota','bwb'],[75,'Morado-blanco','gota','pwp']]]
+ ['Carrera',[[84,'Rojo','corre','r'],[85,'Verde','corre','g'],[86,'Azul','corre','b'],[87,'Amarillo','corre','y'],[88,'Cian','corre','c'],[89,'Morado','corre','p'],[90,'Blanco','corre','w'],[91,'7 colores','corre','7'],[92,'Azul-verde-rojo','corre','bgr'],[93,'Morado-cian-amarillo','corre','pcy']]]
 ];
-var CHIP={};CHIPCAT.forEach(function(c,ci){c[1].forEach(function(m){CHIP[m[0]]={id:m[0],name:m[1],type:m[2],cols:m[3],cat:ci};});});
+if(!(S.ccat<CHIPCAT.length))S.ccat=0;if(!S.chip||S.chip===1)S.chip=2;var CHIP={};CHIPCAT.forEach(function(c,ci){c[1].forEach(function(m){CHIP[m[0]]={id:m[0],name:m[1],type:m[2],cols:m[3],cat:ci};});});
 function chipName(id){var m=CHIP[id];if(!m)return'Efecto '+id;var c=CHIPCAT[m.cat][0].replace(' (ocultos)','');return c==='Básicos'?m.name:c+' '+m.name.toLowerCase();}
 function chipList(){return CHIPCAT[S.ccat][1].map(function(m){return m[0];});}
 function chipCol(id,k){var m=CHIP[id];if(!m||m.cols==='7')return{h:fr(k/7)*360,s:100};var L=m.cols;return CC[L[((Math.floor(k)%L.length)+L.length)%L.length]];}
@@ -400,7 +396,7 @@ function segColors(t,i,now){
     else if(typ==='salto'){col=chipCol(S.chip,Math.floor(tt*2));v=1;}
     else if(typ==='strobe'){v=fr(tt*4)<0.4?1:0;col=chipCol(S.chip,Math.floor(tt*4));}
     else if(typ==='corre'){var p=Math.floor(j/3)+Math.floor(tt*6);v=p%2===0?1:0.05;col=chipCol(S.chip,Math.floor(p/2));}
-    else if(typ==='centro'){var ph=fr(tt*0.5),ext=ph<0.5?ph*2:2-ph*2;v=Math.abs(y-0.5)*2<=ext?1:0.04;col=chipCol(S.chip,Math.floor(tt*0.5));}
+    else if(typ==='centro'){var ph=fr(tt*0.5),ext=ph<0.7?ph/0.7:0;v=Math.min(y,1-y)*2<=ext&&ph<0.7?1:0.03;col=chipCol(S.chip,Math.floor(tt*0.5));}
     else if(typ==='respira'){v=0.06+0.94*sm(S2(tt*2.2-1.57));col=chipCol(S.chip,Math.floor((tt*2.2)/6.283));}
     else if(typ==='gota'){var q=fr(y*1.5-tt*0.6);v=0.15+0.85*sm(q);col=chipCol(S.chip,Math.floor(y*1.5-tt*0.6));}
     else if(typ==='cometa'){var hd=fr(tt*0.45),d=hd-y;if(d<0)d+=1;v=d<0.02?1:Math.exp(-d*7);col=chipCol(S.chip,Math.floor(tt*0.45));}
@@ -455,7 +451,7 @@ function loop(now){
     if(o==='black'){}
     else if(o){
       if(t.sfx!==null){t.sfx=null;t.sh=-1;}
-      var h=((Math.round(o.h)%360)+360)%360,s=Math.round(Math.max(0,Math.min(100,o.s))),b=Math.round(Math.max(0,Math.min(100,o.b))*S.master/100);
+      var h=((Math.round(o.h)%360)+360)%360,s=Math.round(Math.max(0,Math.min(100,o.s))),b0=Math.max(0,Math.min(100,o.b)),b=Math.round((b0<=0?0:100*Math.sqrt(b0/100))*S.master/100);
       if(((b===0)!==(t.sb===0)&&now-t.last>=50)||now-t.last>=110){
         if(h!==t.sh||s!==t.ss||t.sh<0){send(t,P.color(h,s));t.sh=h;t.ss=s;}
         if(b!==t.sb){send(t,P.bri(b));t.sb=b;}t.last=now;}
@@ -491,7 +487,7 @@ function listen(){
   requestAnimationFrame(listen);
 }
 
-function drawHand(){
+function drawHand(){if(!CHIP[S.hand])S.hand=2;
   $('hand').innerHTML=CHIPCAT.map(function(c){return'<optgroup label="'+c[0]+'">'+c[1].map(function(m){return'<option value="'+m[0]+'"'+(m[0]===S.hand?' selected':'')+'>'+m[1]+'</option>';}).join('')+'</optgroup>';}).join('');}
 $('hand').onchange=function(){S.hand=+$('hand').value;persist();};
 $('handNow').onclick=function(){S.stop=null;handoff();S.kind='chip';S.chip=S.hand;S.ccat=CHIP[S.hand].cat;drawFolders();ui();};
