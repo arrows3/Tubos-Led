@@ -258,7 +258,7 @@ function chipFor(base,rainId){var ci=firstCi();return CL[ci].rain?rainId:base+ci
 var NOW=0,T=0;
 var FX=[
  {k:'solido',n:'Sólido',f:function(){var L=pal();if(L.length===1)return{c:L[0],b:100};var p=NOW/1000/6,i=Math.floor(p);return{c:curCol(i),b:100};}},
- {k:'respira',n:'Respira',f:function(){return{c:curCol(Math.floor(T/4)),b:12+88*sm(0.5-0.5*Math.cos(2*Math.PI*T/4))};}},
+ {k:'respira',n:'Respira',f:function(){var ph=NOW/1000/8,x=0.5-0.5*Math.cos(2*Math.PI*ph);return{c:curCol(Math.floor(ph)),b:10+90*Math.pow(x,1.6)};}},/* un ciclo cada 8 s, independiente del ritmo; cambia de color cuando está más oscuro */
  {k:'abre',n:'Abre y cierra',chip:function(){return chipFor(38,35);}},
  {k:'cola',n:'Cola',chip:function(){return chipFor(77,91);}},
  {k:'colas',n:'Colas',chip:function(){return chipFor(84,45);}},
