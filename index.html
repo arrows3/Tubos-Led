@@ -146,17 +146,17 @@ var P={power:function(on){return[1,frame(1,[on?1:0])];},
   rev:function(r){return[7,frame(7,[r?1:0])];},
   speed:function(v){return[8,frame(8,[v])];}};
 var tubes=[];for(var i=0;i<N;i++)tubes.push({i:i,dev:null,ch:null,q:{},qo:[],busy:false,sh:0,ss:100,sb:0,sfx:null,sspd:-1,last:0,flash:-1e9,linking:false,tries:0,lost:0});
-function send(t,m){if(!t.ch)return;var op=m[0];if(!(op in t.q))t.qo.push(op);t.q[op]=m[1];pump(t);}
+function send(t,m){if(!t.ch){t.dirty=true;return;}var op=m[0];if(!(op in t.q))t.qo.push(op);t.q[op]=m[1];pump(t);}
 function pump(t){
   if(t.busy||!t.qo.length||!t.ch)return;
   var op=t.qo.shift(),b=t.q[op];delete t.q[op];t.busy=true;
   var p=t.ch.writeValueWithoutResponse?t.ch.writeValueWithoutResponse(b):t.ch.writeValue(b);
-  p.then(function(){setTimeout(function(){t.busy=false;pump(t);},GAP);},function(){t.busy=false;drop(t);});
+  p.then(function(){setTimeout(function(){t.busy=false;pump(t);},gap());},function(){t.dirty=true;setTimeout(function(){t.busy=false;pump(t);},gap());});
 }
 /* ---------- conexión: memoria de tubos, vigilancia y reconexión automática ---------- */
 var ids=store('tubosIds')||[];
 function saveIds(){store('tubosIds',tubes.map(function(t){return t.dev?t.dev.id:(ids[t.i]||null);}));}
-function drop(t){if(t.ch){t.ch=null;t.lost=performance.now();t.q={};t.qo=[];ui();}}
+function drop(t){if(t.ch){t.ch=null;t.lost=performance.now();if(t.qo.length)t.dirty=true;t.q={};t.qo=[];ui();}}
 function adopt(dev){
   var i,t=null;
   for(i=0;i<N;i++)if(tubes[i].dev&&tubes[i].dev.id===dev.id)return tubes[i];
@@ -186,7 +186,7 @@ function link(t){
   t.linking=true;t.tries++;
   var to=new Promise(function(_,rej){setTimeout(function(){rej('timeout');},8000);});
   var go=t.dev.gatt.connect().then(function(s){return s.getPrimaryService(SVC);}).then(function(s){return s.getCharacteristic(CHR);});
-  return Promise.race([go,to]).then(function(c){t.ch=c;t.tries=0;t.linking=false;if(!S.hold){send(t,P.power(1));t.pw=true;}t.sb=-1;t.sh=-1;t.sfx=null;t.mode=null;t.sspd=-1;t.srev=null;ui();},
+  return Promise.race([go,to]).then(function(c){t.ch=c;t.tries=0;t.linking=false;if(t.dirty||t.mode===undefined){t.sb=-1;t.sh=-1;t.sfx=null;t.mode=null;t.sspd=-1;t.srev=null;t.pw=undefined;}t.dirty=false;ui();},
     function(){t.linking=false;try{t.dev.gatt.disconnect();}catch(e){}ui();});
 }
 /* cada 2 s: revisa que cada tubo siga conectado y reintenta los que no */
@@ -233,6 +233,7 @@ window.addEventListener('freeze',handoff);
 
 /* ---------- estado ---------- */
 var GAP=30;
+function gap(){var f=S.fx;return S.stop||f==='strobe'||f==='golpe'||f==='rayo'||f==='mic'?30:90;}
 var CL=[{n:'Rojo',h:0,s:100},{n:'Verde',h:120,s:100},{n:'Azul',h:240,s:100},{n:'Amarillo',h:50,s:100},{n:'Cian',h:180,s:100},{n:'Morado',h:272,s:100},{n:'Blanco',h:0,s:0},{n:'Arcoíris',rain:1}];
 var S={fx:'solido',cols:[0],mixMode:false,bpm:120,mic:false,master:100,stop:null,srate:8,rev:false,hand:'same',hold:false,prevFx:'solido'};
 var saved=store('tubosV14');if(saved)['fx','cols','mixMode','bpm','srate','rev','hand','master','prevFx'].forEach(function(k){if(saved[k]!==undefined)S[k]=saved[k];});
